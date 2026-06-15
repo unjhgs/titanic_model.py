@@ -1,0 +1,60 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# 1. LOAD DATA
+# Ensure you have 'train.csv' in your directory
+train_df = pd.read_csv('train.csv')
+
+# 2. DATA CLEANING
+def clean_data(df):
+    # Fill missing Age with median
+    df['Age'] = df['Age'].fillna(df['Age'].median())
+    
+    # Fill missing Embarked with the most common port (S)
+    df['Embarked'] = df['Embarked'].fillna('S')
+    
+    # Fill missing Fare with median (important for test set)
+    df['Fare'] = df['Fare'].fillna(df['Fare'].median())
+    
+    # Drop 'Cabin' (too many missing values) and 'Ticket'/'Name'
+    df = df.drop(['Cabin', 'Ticket', 'Name', 'PassengerId'], axis=1)
+    
+    return df
+
+train_df = clean_data(train_df)
+
+# 3. FEATURE ENGINEERING
+# Map Sex to numbers
+train_df['Sex'] = train_df['Sex'].map({'male': 0, 'female': 1})
+
+# Create FamilySize: Siblings + Parents + the person themselves
+train_df['FamilySize'] = train_df['SibSp'] + train_df['Parch'] + 1
+
+# Convert Embarked to numbers (One-Hot Encoding)
+train_df = pd.get_dummies(train_df, columns=['Embarked'], drop_first=True)
+
+# 4. MODEL TRAINING
+X = train_df.drop('Survived', axis=1)
+y = train_df['Survived']
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# Using Random Forest (Standard for this dataset)
+rf = RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42)
+rf.fit(X_train, y_train)
+
+# 5. EVALUATION
+predictions = rf.predict(X_test)
+acc = accuracy_score(y_test, predictions)
+
+print(f"✅ Accuracy: {acc * 100:.2f}%")
+
+# Visualize Feature Importance
+importances = pd.Series(rf.feature_importances_, index=X.columns).sort_values(ascending=False)
+print("\n--- Feature Importance ---")
+print(importances)
